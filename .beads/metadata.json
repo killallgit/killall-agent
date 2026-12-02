@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "killall_agent",
+  "project_id": "1bbe597e-eba4-4077-8936-e63940fb6bb3"
+}
