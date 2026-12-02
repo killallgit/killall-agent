@@ -1,7 +1,7 @@
 #!/bin/bash
 
 
-pi --agent-dir \
+pi \
       --no-skills \
       --no-extensions \
       --no-mcp \

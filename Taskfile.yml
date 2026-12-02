@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+version: '3'
+
+tasks:
+  default:
+    desc: All tasks
+    cmds:
+      - task --list-all
+    silent: true
+  pi:
+    desc: Dumb pi agent
+    cmd: ./scripts/pi.sh
