@@ -1,0 +1,34 @@
+{
+  "git": {
+    "requireBranch": "main",
+    "commitMessage": "chore: release v${version}",
+    "tagName": "v${version}"
+  },
+  "npm": false,
+  "github": {
+    "release": false,
+    "releaseName": "v${version}",
+    "autoGenerate": true,
+    "assets": ["dist/*.tar.gz", "dist/SHA256SUMS"]
+  },
+  "plugins": {
+    "@release-it/bumper": {
+      "in": {
+        "file": "Cargo.toml",
+        "path": "package.version"
+      },
+      "out": {
+        "file": "Cargo.toml",
+        "path": "package.version"
+      }
+    }
+  },
+  "hooks": {
+    "before:init": [
+      "cargo fmt --all --check",
+      "cargo test --locked --all-targets",
+      "cargo clippy --locked --all-targets -- -D warnings"
+    ],
+    "after:bump": "cargo update --workspace --offline"
+  }
+}

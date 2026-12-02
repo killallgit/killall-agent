@@ -8,6 +8,9 @@ tasks:
     cmds:
       - task --list-all
     silent: true
+  run:
+    desc: Send a prompt to Strata
+    cmd: cargo run
   pi:
     desc: Dumb pi agent
     cmd: ./scripts/pi.sh

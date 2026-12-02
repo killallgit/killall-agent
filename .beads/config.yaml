@@ -1,0 +1,4 @@
+sync:
+  remote: "git+ssh://git@github.com/killallgit/killall-agent.git"
+export:
+  auto: true
