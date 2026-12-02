@@ -1,7 +1,10 @@
 use clap::{Parser, ValueEnum};
 
 #[derive(Debug, Parser)]
-#[command(version, about = "Send a prompt to an AI model")]
+#[command(
+    version,
+    about = "Run a read-only coding agent in the current directory"
+)]
 pub struct Args {
     /// Prompt to send to the model
     #[arg(short, long, default_value = "Say hello in one short sentence.")]
