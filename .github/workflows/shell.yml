@@ -1,0 +1,37 @@
+name: Shell lint
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/**'
+      - '.github/scripts/**'
+      - '.github/workflows/shell.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/**'
+      - '.github/scripts/**'
+      - '.github/workflows/shell.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shell-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shellcheck:
+    name: ShellCheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+        with:
+          tool: shellcheck
+      - name: Lint tracked shell scripts
+        run: git ls-files -z -- 'scripts/*.sh' '.github/scripts/*.sh' | xargs -0 --no-run-if-empty shellcheck
