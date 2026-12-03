@@ -18,8 +18,10 @@ pub struct ProviderConfig {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Model {
     pub id: String,
+    pub max_tokens: Option<u64>,
 }
 
 pub fn load() -> Result<Config> {
@@ -75,6 +77,7 @@ mod tests {
         assert_eq!(provider.base_url, "https://strata.example/v1");
         assert_eq!(provider.api_key, "!printf test-key");
         assert_eq!(provider.models[0].id, "test-model");
+        assert_eq!(provider.models[0].max_tokens, Some(8192));
     }
 
     #[test]
