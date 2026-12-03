@@ -1,0 +1,11 @@
+name: lenny
+model: openai/sol
+tools:
+  - ALL
+  - Read
+  - List
+  - Etc
+skills:
+  - github://owner/repo
+  - file://path/to/dir
+agentfile: path/to/agents.md
