@@ -5,7 +5,7 @@ MODEL="openai-codex/gpt-6.1-sol"
 EFFORT="medium"
 
 # Directory exclusions end with /; file exclusions are exact paths from the repo root.
-EXCLUDE_PATHS=(Cargo.lock package-lock.json .beads/issues.jsonl .beads/hooks/)
+EXCLUDE_PATHS=(Cargo.lock package-lock.json .beads/issues.jsonl .beads/hooks/ .agents/skills/)
 
 cd "$(git rev-parse --show-toplevel)"
 base=$(git merge-base main HEAD)

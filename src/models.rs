@@ -1,7 +1,11 @@
 use std::str::FromStr;
 
-use anyhow::{Context, Result, ensure};
-use rig_core::{DynModel, operation::Completion, providers::openai::OpenAIConfig};
+use anyhow::{Context, Result, bail, ensure};
+use rig_core::{
+    DynModel,
+    operation::Completion,
+    providers::{anthropic::AnthropicConfig, openai::OpenAIConfig},
+};
 use serde::Deserialize;
 
 use crate::config::{self, Config, ProviderConfig};
@@ -60,11 +64,6 @@ pub fn load(config: &Config, selection: ModelSelection) -> Result<DynModel<Compl
             selection.provider()
         )
     })?;
-    ensure!(
-        provider.api == "openai-completions",
-        "Provider {} must use openai-completions",
-        selection.provider()
-    );
     let model = provider
         .models
         .iter()
@@ -76,10 +75,40 @@ pub fn load(config: &Config, selection: ModelSelection) -> Result<DynModel<Compl
                 selection.provider()
             )
         })?;
-    let client = OpenAIConfig::new(config::resolve_api_key(&provider.api_key)?)
-        .with_base_url(&provider.base_url)
-        .client();
-    Ok(client.chat(&model.id).into())
+    match provider.api.as_str() {
+        "openai-completions" | "openai-responses" => {
+            let client = OpenAIConfig::new(config::resolve_api_key(&provider.api_key)?)
+                .with_base_url(&provider.base_url)
+                .client();
+            if provider.api == "openai-responses" {
+                Ok(client.responses(&model.id).into())
+            } else {
+                Ok(client.chat(&model.id).into())
+            }
+        }
+        "anthropic-messages" => {
+            let client = AnthropicConfig::new(config::resolve_api_key(&provider.api_key)?)
+                .with_base_url(&provider.base_url)
+                .client();
+            let mut completion = client.completion(&model.id);
+            completion.wire.default_max_tokens =
+                model.max_tokens.or(completion.wire.default_max_tokens);
+            ensure!(
+                completion
+                    .wire
+                    .default_max_tokens
+                    .is_some_and(|limit| limit > 0),
+                "Model {} for provider {} requires a positive maxTokens for anthropic-messages",
+                model.id,
+                selection.provider()
+            );
+            Ok(completion.into())
+        }
+        api => bail!(
+            "Unsupported API {api} for provider {}; supported APIs: openai-completions, openai-responses, anthropic-messages",
+            selection.provider()
+        ),
+    }
 }
 
 #[cfg(test)]
@@ -186,7 +215,35 @@ mod tests {
             .unwrap();
         assert_eq!(
             error.to_string(),
-            "Provider custom must use openai-completions"
+            "Unsupported API other-api for provider custom; supported APIs: openai-completions, openai-responses, anthropic-messages"
+        );
+    }
+
+    #[test]
+    fn rejects_an_anthropic_model_without_an_output_limit() {
+        let mut config = config();
+        config.providers.get_mut("custom").unwrap()["api"] = "anthropic-messages".into();
+        let error = load(&config, "custom/org/model".parse().unwrap())
+            .err()
+            .unwrap();
+        assert_eq!(
+            error.to_string(),
+            "Model org/model for provider custom requires a positive maxTokens for anthropic-messages"
+        );
+    }
+
+    #[test]
+    fn rejects_an_anthropic_model_with_a_zero_output_limit() {
+        let mut config = config();
+        let provider = config.providers.get_mut("custom").unwrap();
+        provider["api"] = "anthropic-messages".into();
+        provider["models"][0]["maxTokens"] = 0.into();
+        let error = load(&config, "custom/org/model".parse().unwrap())
+            .err()
+            .unwrap();
+        assert_eq!(
+            error.to_string(),
+            "Model org/model for provider custom requires a positive maxTokens for anthropic-messages"
         );
     }
 

@@ -1,2 +1,2 @@
 name: default
-model: strata/qwen3.8
+model: strata/qwen3.8-flash-next-q2_0

@@ -80,7 +80,7 @@ mod tests {
     fn parses_the_default_definition() {
         let definition = parse(include_str!("../sandbox/default.yaml")).unwrap();
         assert_eq!(definition.model.provider(), "strata");
-        assert_eq!(definition.model.id(), "qwen3.8");
+        assert_eq!(definition.model.id(), "qwen3.8-flash-next-q2_0");
     }
 
     #[test]
