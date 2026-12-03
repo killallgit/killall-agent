@@ -1,4 +1,5 @@
-use clap::{Parser, ValueEnum};
+use clap::Parser;
+use killall_agent::models::ModelSelection;
 
 #[derive(Debug, Parser)]
 #[command(
@@ -19,20 +20,6 @@ pub struct Args {
         value_name = "PROVIDER/MODEL"
     )]
     pub model: ModelSelection,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
-pub enum ModelSelection {
-    #[value(name = "strata/qwen3.8")]
-    StrataQwen38,
-}
-
-impl ModelSelection {
-    pub fn id(self) -> &'static str {
-        match self {
-            Self::StrataQwen38 => "qwen3.8",
-        }
-    }
 }
 
 #[cfg(test)]

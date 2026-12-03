@@ -4,18 +4,18 @@ use anyhow::{Context, Result, ensure};
 use serde::Deserialize;
 
 #[derive(Deserialize)]
-struct Config {
-    providers: Providers,
+struct PiConfig {
+    providers: Config,
 }
 
 #[derive(Deserialize)]
-struct Providers {
-    strata: Strata,
+pub struct Config {
+    pub strata: ProviderConfig,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Strata {
+pub struct ProviderConfig {
     pub base_url: String,
     pub api_key: String,
     pub models: Vec<Model>,
@@ -27,7 +27,7 @@ pub struct Model {
     pub id: String,
 }
 
-pub fn load() -> Result<Strata> {
+pub fn load() -> Result<Config> {
     let home = env::var_os("HOME").context("HOME is not set")?;
     let path = PathBuf::from(home).join(".pi/agent/models.json");
     let contents =
@@ -35,18 +35,17 @@ pub fn load() -> Result<Strata> {
     parse_config(&contents)
 }
 
-fn parse_config(contents: &str) -> Result<Strata> {
-    let config: Config =
+fn parse_config(contents: &str) -> Result<Config> {
+    let config: PiConfig =
         serde_json::from_str(contents).context("Invalid Pi Strata configuration")?;
-    let strata = config.providers.strata;
     ensure!(
-        strata.api == "openai-completions",
+        config.providers.strata.api == "openai-completions",
         "Strata must use openai-completions"
     );
-    Ok(strata)
+    Ok(config.providers)
 }
 
-pub fn resolve_api_key(value: &str) -> Result<String> {
+pub(crate) fn resolve_api_key(value: &str) -> Result<String> {
     let key = if let Some(command) = value.strip_prefix('!') {
         let output = Command::new("sh")
             .args(["-c", command])
@@ -82,9 +81,9 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(config.base_url, "https://strata.example/v1");
-        assert_eq!(config.api_key, "!printf test-key");
-        assert_eq!(config.models[0].id, "test-model");
+        assert_eq!(config.strata.base_url, "https://strata.example/v1");
+        assert_eq!(config.strata.api_key, "!printf test-key");
+        assert_eq!(config.strata.models[0].id, "test-model");
     }
 
     #[test]
