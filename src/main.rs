@@ -2,16 +2,17 @@ mod cli;
 
 use anyhow::{Context, Result};
 use clap::Parser;
-use killall_agent::{config, models, tools};
+use killall_agent::{config, definition, models, tools};
 use rig_agent::AgentBuilder;
 
 #[tokio::main]
 async fn main() -> Result<()> {
     let args = cli::Args::parse();
+    let definition = definition::load(&args.agent)?;
     let workspace = std::env::current_dir().context("Cannot determine workspace directory")?;
     let tools = tools::load(&workspace)?;
     let config = config::load()?;
-    let model = models::load(&config, args.model)?;
+    let model = models::load(&config, args.model.unwrap_or(definition.model))?;
     let agent = AgentBuilder::new(model)
         .tool_server_handle(tools)
         .default_max_turns(10)
@@ -20,7 +21,7 @@ async fn main() -> Result<()> {
     let response = agent
         .prompt(args.prompt)
         .await
-        .context("Strata agent run failed")?;
+        .context("Agent run failed")?;
 
     println!("{response}");
     Ok(())

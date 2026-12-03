@@ -9,8 +9,8 @@ tasks:
       - task --list-all
     silent: true
   run:
-    desc: Send a prompt to Strata
-    cmd: cargo run
+    desc: Run the default agent
+    cmd: cargo run -- --agent sandbox/default.yaml {{.CLI_ARGS}}
   pi:
     desc: Dumb pi agent
     cmd: ./scripts/pi.sh

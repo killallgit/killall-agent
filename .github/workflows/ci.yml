@@ -3,6 +3,7 @@ name: CI
 on:
   pull_request:
     paths:
+      - 'sandbox/**'
       - 'src/**'
       - 'tests/**'
       - Cargo.toml
@@ -11,6 +12,7 @@ on:
   push:
     branches: [main]
     paths:
+      - 'sandbox/**'
       - 'src/**'
       - 'tests/**'
       - Cargo.toml

@@ -1,16 +1,11 @@
-use std::{env, fs, path::PathBuf, process::Command};
+use std::{collections::BTreeMap, env, fs, path::PathBuf, process::Command};
 
 use anyhow::{Context, Result, ensure};
 use serde::Deserialize;
 
 #[derive(Deserialize)]
-struct PiConfig {
-    providers: Config,
-}
-
-#[derive(Deserialize)]
 pub struct Config {
-    pub strata: ProviderConfig,
+    pub providers: BTreeMap<String, serde_json::Value>,
 }
 
 #[derive(Deserialize)]
@@ -19,7 +14,7 @@ pub struct ProviderConfig {
     pub base_url: String,
     pub api_key: String,
     pub models: Vec<Model>,
-    api: String,
+    pub api: String,
 }
 
 #[derive(Deserialize)]
@@ -36,13 +31,7 @@ pub fn load() -> Result<Config> {
 }
 
 fn parse_config(contents: &str) -> Result<Config> {
-    let config: PiConfig =
-        serde_json::from_str(contents).context("Invalid Pi Strata configuration")?;
-    ensure!(
-        config.providers.strata.api == "openai-completions",
-        "Strata must use openai-completions"
-    );
-    Ok(config.providers)
+    serde_json::from_str(contents).context("Invalid Pi provider configuration")
 }
 
 pub(crate) fn resolve_api_key(value: &str) -> Result<String> {
@@ -50,18 +39,18 @@ pub(crate) fn resolve_api_key(value: &str) -> Result<String> {
         let output = Command::new("sh")
             .args(["-c", command])
             .output()
-            .context("Could not run Strata API key command")?;
+            .context("Could not run API key command")?;
         ensure!(
             output.status.success(),
-            "Strata API key command failed ({})",
+            "API key command failed ({})",
             output.status
         );
-        String::from_utf8(output.stdout).context("Strata API key is not UTF-8")?
+        String::from_utf8(output.stdout).context("API key is not UTF-8")?
     } else {
         value.to_owned()
     };
     let key = key.trim().to_owned();
-    ensure!(!key.is_empty(), "Strata API key is empty");
+    ensure!(!key.is_empty(), "API key is empty");
     Ok(key)
 }
 
@@ -81,9 +70,11 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(config.strata.base_url, "https://strata.example/v1");
-        assert_eq!(config.strata.api_key, "!printf test-key");
-        assert_eq!(config.strata.models[0].id, "test-model");
+        let provider: ProviderConfig =
+            serde_json::from_value(config.providers["strata"].clone()).unwrap();
+        assert_eq!(provider.base_url, "https://strata.example/v1");
+        assert_eq!(provider.api_key, "!printf test-key");
+        assert_eq!(provider.models[0].id, "test-model");
     }
 
     #[test]
@@ -97,9 +88,6 @@ mod tests {
     #[test]
     fn rejects_failed_credential_command() {
         let error = resolve_api_key("!exit 7").unwrap_err();
-        assert_eq!(
-            error.to_string(),
-            "Strata API key command failed (exit status: 7)"
-        );
+        assert_eq!(error.to_string(), "API key command failed (exit status: 7)");
     }
 }
