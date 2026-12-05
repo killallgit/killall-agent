@@ -51,7 +51,7 @@ mod tests {
         assert_eq!(definition.name, "lenny");
         assert_eq!(definition.model.provider(), "openai");
         assert_eq!(definition.model.id(), "sol");
-        assert_eq!(definition.tools, ["ALL", "Read", "List", "Etc"]);
+        assert_eq!(definition.tools, ["ALL"]);
         assert_eq!(
             definition.skills,
             ["github://owner/repo", "file://path/to/dir"]

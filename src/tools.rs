@@ -5,6 +5,25 @@ use rig_agent::tool::server::{ToolServer, ToolServerHandle};
 use rig_tools::{List, Read, Search, workspace::Root};
 
 pub fn load(workspace: &Path) -> Result<ToolServerHandle> {
+    select(workspace, &[])
+}
+
+pub fn select(workspace: &Path, names: &[String]) -> Result<ToolServerHandle> {
+    let registered = ["read", "list", "search"];
+    let mut selected = [names.is_empty(); 3];
+    for name in names {
+        if name.eq_ignore_ascii_case("all") {
+            selected.fill(true);
+        } else if let Some(index) = registered
+            .iter()
+            .position(|registered| name.eq_ignore_ascii_case(registered))
+        {
+            selected[index] = true;
+        } else {
+            anyhow::bail!("Unknown tool: {name}");
+        }
+    }
+
     let base = workspace
         .canonicalize()
         .with_context(|| format!("Cannot resolve workspace {}", workspace.display()))?;
@@ -19,14 +38,20 @@ pub fn load(workspace: &Path) -> Result<ToolServerHandle> {
         ..Root::default()
     };
 
-    Ok(ToolServer::new()
-        .tool(Read {
+    let mut server = ToolServer::new();
+    if selected[0] {
+        server = server.tool(Read {
             root: root.clone(),
             ..Read::default()
-        })
-        .tool(List { root: root.clone() })
-        .tool(Search { root })
-        .run())
+        });
+    }
+    if selected[1] {
+        server = server.tool(List { root: root.clone() });
+    }
+    if selected[2] {
+        server = server.tool(Search { root });
+    }
+    Ok(server.run())
 }
 
 #[cfg(test)]
@@ -47,6 +72,58 @@ mod tests {
     }
 
     #[test]
+    fn selects_a_subset_in_registered_order() {
+        let workspace = tempfile::tempdir().unwrap();
+        let tools = select(workspace.path(), &["search".into(), "read".into()])
+            .unwrap()
+            .toolset();
+
+        assert_eq!(tools.names().collect::<Vec<_>>(), ["read", "search"]);
+    }
+
+    #[test]
+    fn empty_selection_and_all_preserve_every_registered_tool() {
+        let workspace = tempfile::tempdir().unwrap();
+        for names in [
+            vec![],
+            vec!["ALL".into()],
+            vec!["search".into(), "aLl".into()],
+        ] {
+            let tools = select(workspace.path(), &names).unwrap().toolset();
+            assert_eq!(
+                tools.names().collect::<Vec<_>>(),
+                ["read", "list", "search"]
+            );
+        }
+    }
+
+    #[test]
+    fn selection_is_case_insensitive_and_deduplicated() {
+        let workspace = tempfile::tempdir().unwrap();
+        let tools = select(
+            workspace.path(),
+            &["LiSt".into(), "READ".into(), "list".into(), "Read".into()],
+        )
+        .unwrap()
+        .toolset();
+
+        assert_eq!(tools.names().collect::<Vec<_>>(), ["read", "list"]);
+    }
+
+    #[test]
+    fn rejects_unknown_names_even_when_mixed_with_all() {
+        let workspace = tempfile::tempdir().unwrap();
+        for names in [
+            vec!["unknown".into()],
+            vec!["ALL".into(), "unknown".into()],
+            vec!["unknown".into(), "ALL".into()],
+        ] {
+            let error = select(workspace.path(), &names).err().unwrap();
+            assert_eq!(error.to_string(), "Unknown tool: unknown");
+        }
+    }
+
+    #[test]
     fn rejects_a_missing_workspace() {
         let workspace = tempfile::tempdir().unwrap();
         assert!(load(&workspace.path().join("missing")).is_err());
@@ -64,22 +141,25 @@ mod tests {
         let workspace = parent.path().join("workspace");
         std::fs::create_dir(&workspace).unwrap();
         std::fs::write(parent.path().join("outside.txt"), "private\n").unwrap();
-        let tools = load(&workspace).unwrap().toolset();
-
         for (name, args) in [
             ("read", json!({"path": "../outside.txt"})),
             ("list", json!({"path": ".."})),
             ("search", json!({"path": "..", "pattern": "private"})),
         ] {
-            let result = tools
-                .get(name)
-                .unwrap()
-                .execute(args.to_string(), &mut ToolContext::default())
-                .await;
-            assert!(
-                result.is_error_kind(ToolErrorKind::PermissionDenied),
-                "{name}: {result:?}"
-            );
+            for tools in [
+                load(&workspace).unwrap().toolset(),
+                select(&workspace, &[name.into()]).unwrap().toolset(),
+            ] {
+                let result = tools
+                    .get(name)
+                    .unwrap()
+                    .execute(args.to_string(), &mut ToolContext::default())
+                    .await;
+                assert!(
+                    result.is_error_kind(ToolErrorKind::PermissionDenied),
+                    "{name}: {result:?}"
+                );
+            }
         }
     }
 }
