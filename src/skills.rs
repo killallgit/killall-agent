@@ -118,8 +118,19 @@ fn clone_repository(url: &str, destination: &Path) -> Result<()> {
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
         .env("GIT_CONFIG_COUNT", "0")
         .env_remove("GIT_CONFIG_PARAMETERS")
+        .env_remove("GIT_CONFIG")
         .env_remove("GIT_DIR")
         .env_remove("GIT_WORK_TREE")
+        .env_remove("GIT_COMMON_DIR")
+        .env_remove("GIT_INDEX_FILE")
+        .env_remove("GIT_OBJECT_DIRECTORY")
+        .env_remove("GIT_ALTERNATE_OBJECT_DIRECTORIES")
+        .env_remove("GIT_IMPLICIT_WORK_TREE")
+        .env_remove("GIT_GRAFT_FILE")
+        .env_remove("GIT_NO_REPLACE_OBJECTS")
+        .env_remove("GIT_REPLACE_REF_BASE")
+        .env_remove("GIT_PREFIX")
+        .env_remove("GIT_SHALLOW_FILE")
         .output()
         .context("Could not run git clone")?;
     ensure!(
@@ -507,6 +518,11 @@ mod tests {
     #[test]
     fn clone_helper_shallow_clones_a_disposable_local_repository() {
         use std::process::Command;
+        if let Some(source) = std::env::var_os("SKILLS_TEST_CLONE_SOURCE") {
+            let destination = std::env::var_os("SKILLS_TEST_CLONE_DESTINATION").unwrap();
+            clone_repository(source.to_str().unwrap(), Path::new(&destination)).unwrap();
+            return;
+        }
         let source = tempfile::tempdir().unwrap();
         let destination = tempfile::tempdir().unwrap();
         let git = |args: &[&str]| {
@@ -564,9 +580,34 @@ mod tests {
             "--no-gpg-sign",
         ]);
 
-        let checkout = destination.path().join("checkout");
-        clone_repository(source.path().to_str().unwrap(), &checkout).unwrap();
+        fs::write(source.path().join("staged.txt"), "caller staging\n").unwrap();
+        git(&["add", "staged.txt"]);
+        let index = source.path().join(".git/index");
+        let index_before = fs::read(&index).unwrap();
+        let staging_before = git(&["diff", "--cached", "--binary"]);
+        assert!(staging_before.contains("caller staging"));
 
+        let checkout = destination.path().join("checkout");
+        let output = Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "skills::tests::clone_helper_shallow_clones_a_disposable_local_repository",
+                "--nocapture",
+            ])
+            .env("SKILLS_TEST_CLONE_SOURCE", source.path())
+            .env("SKILLS_TEST_CLONE_DESTINATION", &checkout)
+            .env("GIT_INDEX_FILE", &index)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}\n{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(fs::read(&index).unwrap(), index_before);
+        assert_eq!(git(&["diff", "--cached", "--binary"]), staging_before);
+        assert!(!checkout.join("staged.txt").exists());
         assert!(checkout.join(".git/shallow").is_file());
         assert!(!checkout.join("unavailable/.git").exists());
         let skills = load(&[format!("file://{}", checkout.display())], source.path()).unwrap();
