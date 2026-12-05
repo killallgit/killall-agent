@@ -114,6 +114,9 @@ fn clone_repository(url: &str, destination: &Path) -> Result<()> {
         .arg(url)
         .arg(destination)
         .env("GIT_TERMINAL_PROMPT", "0")
+        .env_remove("GIT_ASKPASS")
+        .env_remove("SSH_ASKPASS")
+        .env_remove("SSH_ASKPASS_REQUIRE")
         .env("GIT_CONFIG_NOSYSTEM", "1")
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
         .env("GIT_CONFIG_COUNT", "0")
@@ -612,6 +615,116 @@ mod tests {
         assert!(!checkout.join("unavailable/.git").exists());
         let skills = load(&[format!("file://{}", checkout.display())], source.path()).unwrap();
         assert_eq!(skills[0].name, "guide");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn clone_helper_never_runs_inherited_askpass_on_http_401() {
+        use std::{
+            io::{Read, Write},
+            net::TcpListener,
+            os::unix::fs::PermissionsExt,
+            process::{Command, Stdio},
+            thread,
+            time::{Duration, Instant},
+        };
+
+        if let Ok(url) = std::env::var("SKILLS_TEST_AUTH_URL") {
+            let destination = std::env::var_os("SKILLS_TEST_CLONE_DESTINATION").unwrap();
+            assert!(clone_repository(&url, Path::new(&destination)).is_err());
+            return;
+        }
+
+        let directory = tempfile::tempdir().unwrap();
+        let helper = directory.path().join("askpass");
+        fs::write(
+            &helper,
+            "#!/bin/sh\nprintf invoked > \"$SKILLS_TEST_ASKPASS_MARKER\"\nexit 1\n",
+        )
+        .unwrap();
+        fs::set_permissions(&helper, fs::Permissions::from_mode(0o700)).unwrap();
+        let mut invoked = Vec::new();
+        for variable in ["GIT_ASKPASS", "SSH_ASKPASS"] {
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let address = listener.local_addr().unwrap();
+            listener.set_nonblocking(true).unwrap();
+            let server = thread::spawn(move || {
+                let deadline = Instant::now() + Duration::from_secs(3);
+                let mut requests = 0;
+                while Instant::now() < deadline {
+                    match listener.accept() {
+                        Ok((mut stream, _)) => {
+                            stream
+                                .set_read_timeout(Some(Duration::from_secs(1)))
+                                .unwrap();
+                            stream
+                                .set_write_timeout(Some(Duration::from_secs(1)))
+                                .unwrap();
+                            let mut request = [0; 4096];
+                            if stream.read(&mut request).unwrap_or(0) > 0 {
+                                requests += 1;
+                                let _ = stream.write_all(
+                                    b"HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"skills-test\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                                );
+                            }
+                        }
+                        Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                            thread::sleep(Duration::from_millis(10));
+                        }
+                        Err(error) => panic!("{error}"),
+                    }
+                }
+                requests
+            });
+            let marker = directory.path().join(variable);
+            let mut child = Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "skills::tests::clone_helper_never_runs_inherited_askpass_on_http_401",
+                    "--nocapture",
+                ])
+                .env(
+                    "SKILLS_TEST_AUTH_URL",
+                    format!("http://{address}/repository.git"),
+                )
+                .env(
+                    "SKILLS_TEST_CLONE_DESTINATION",
+                    directory.path().join("checkout"),
+                )
+                .env("SKILLS_TEST_ASKPASS_MARKER", &marker)
+                .env_remove("GIT_ASKPASS")
+                .env_remove("SSH_ASKPASS")
+                .env(variable, &helper)
+                .env("SSH_ASKPASS_REQUIRE", "force")
+                .env("NO_PROXY", "127.0.0.1")
+                .env("no_proxy", "127.0.0.1")
+                .stdin(Stdio::null())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .unwrap();
+            let deadline = Instant::now() + Duration::from_secs(10);
+            while child.try_wait().unwrap().is_none() && Instant::now() < deadline {
+                thread::sleep(Duration::from_millis(10));
+            }
+            let timed_out = child.try_wait().unwrap().is_none();
+            if timed_out {
+                child.kill().unwrap();
+            }
+            let output = child.wait_with_output().unwrap();
+            assert!(server.join().unwrap() > 0, "No HTTP request for {variable}");
+            assert!(!timed_out, "Clone hung with {variable}");
+            assert!(
+                output.status.success(),
+                "{variable}: {}\n{}",
+                String::from_utf8_lossy(&output.stdout),
+                String::from_utf8_lossy(&output.stderr)
+            );
+            if marker.exists() {
+                invoked.push(variable);
+            }
+        }
+        assert!(invoked.is_empty(), "Inherited askpass invoked: {invoked:?}");
     }
 
     #[test]
