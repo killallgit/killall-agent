@@ -3,6 +3,7 @@ name: Security
 on:
   pull_request:
     paths:
+      - 'scripts/tests/release-tooling.test.mjs'
       - Cargo.toml
       - Cargo.lock
       - package.json
@@ -11,6 +12,7 @@ on:
   push:
     branches: [main]
     paths:
+      - 'scripts/tests/release-tooling.test.mjs'
       - Cargo.toml
       - Cargo.lock
       - package.json
@@ -38,7 +40,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
         with:
           tool: cargo-audit
       - run: cargo audit
@@ -48,3 +50,4 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm audit
+      - run: npm test
