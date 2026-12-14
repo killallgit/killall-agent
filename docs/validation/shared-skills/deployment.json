@@ -1,0 +1,88 @@
+{
+  "merges": [
+    {
+      "mergeCommit": {
+        "oid": "eddb39eda4afe0f1038d1d6f805d567cd46d4da8"
+      },
+      "state": "MERGED",
+      "url": "https://github.com/archae0pteryx/laurel-k8s/pull/237"
+    },
+    {
+      "mergeCommit": {
+        "oid": "be8dc5f0d645b74c708409a938b4c6ad97741d4d"
+      },
+      "state": "MERGED",
+      "url": "https://github.com/archae0pteryx/agent-sandboxes/pull/10"
+    }
+  ],
+  "application": {
+    "sync": "Synced",
+    "health": "Healthy",
+    "revisions": [
+      "eddb39eda4afe0f1038d1d6f805d567cd46d4da8",
+      "be8dc5f0d645b74c708409a938b4c6ad97741d4d"
+    ]
+  },
+  "storage": {
+    "pvUID": "43774a4c-ce56-41d9-bd6a-915292a0d4ea",
+    "pvcUID": "40b9d557-1e51-47e7-84b8-53a0f41f8630",
+    "bindingUnchanged": true,
+    "argocdTracked": true,
+    "phase": "Bound",
+    "reclaimPolicy": "Retain",
+    "runOwned": false
+  },
+  "standby": {
+    "pod": "opencode-pool-vgkfq",
+    "podUID": "a7dcab18-2cbc-4c32-8028-7dc00cab0cd4",
+    "node": "laurel-k8s-worker-5",
+    "skillCount": 55,
+    "files": 216,
+    "sha256": "17c26487e2e897b39f282090c8b6bf214a96364e330a67aba8053fb02cb95013",
+    "readOnly": true,
+    "uid": 1000
+  },
+  "claimedPodsUnchanged": true,
+  "claimedPods": [
+    {
+      "name": "orchestrator-interactive-jtgw6",
+      "uid": "1a13e73f-f782-4ac4-8218-e3335a214d6b",
+      "phase": "Running",
+      "ready": true
+    }
+  ],
+  "ownFalcoSilenceExpired": true,
+  "falcoTally": [
+    {
+      "rule": "Redirect STDOUT/STDIN to Network Connection in Container",
+      "namespace": "anonmouse",
+      "process": "httpd",
+      "count": 9
+    },
+    {
+      "rule": "Redirect STDOUT/STDIN to Network Connection in Container",
+      "namespace": "qbittorrent",
+      "process": "httpd",
+      "count": 1
+    },
+    {
+      "rule": "Run shell untrusted",
+      "namespace": "postgres",
+      "process": "sh",
+      "count": 9
+    },
+    {
+      "rule": "Contact K8S API Server From Container",
+      "namespace": "argocd",
+      "process": "argocd-applicat",
+      "count": 9
+    },
+    {
+      "rule": "Packet socket created in container",
+      "namespace": null,
+      "process": "runsc",
+      "count": 1
+    }
+  ],
+  "execution": "Separate Devbox configuration without env_from or shell hooks; empty deployment-token environment; no Argo CLI/token used; subprocess output captured and only selected JSON fields returned."
+}

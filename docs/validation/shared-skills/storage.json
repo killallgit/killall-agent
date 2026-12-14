@@ -1,0 +1,56 @@
+{
+  "apiVersion": "v1",
+  "kind": "List",
+  "items": [
+    {
+      "apiVersion": "v1",
+      "kind": "PersistentVolume",
+      "metadata": {
+        "name": "gnash-laurelnfs-agent-skills"
+      },
+      "spec": {
+        "capacity": {
+          "storage": "1Gi"
+        },
+        "accessModes": [
+          "ReadWriteMany"
+        ],
+        "persistentVolumeReclaimPolicy": "Retain",
+        "storageClassName": "",
+        "mountOptions": [
+          "nfsvers=4.0",
+          "hard",
+          "noatime"
+        ],
+        "claimRef": {
+          "namespace": "sandboxes",
+          "name": "agent-skills"
+        },
+        "nfs": {
+          "server": "10.0.1.11",
+          "path": "/volume1/LaurelNFS/data/agent-skills"
+        }
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "PersistentVolumeClaim",
+      "metadata": {
+        "name": "agent-skills",
+        "namespace": "sandboxes"
+      },
+      "spec": {
+        "accessModes": [
+          "ReadWriteMany"
+        ],
+        "storageClassName": "",
+        "volumeName": "gnash-laurelnfs-agent-skills",
+        "resources": {
+          "requests": {
+            "storage": "1Gi"
+          }
+        }
+      }
+    }
+  ]
+}
