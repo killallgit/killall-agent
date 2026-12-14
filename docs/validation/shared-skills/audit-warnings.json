@@ -1,0 +1,16 @@
+{
+  "source": "skills CLI upstream audit output; not an independent security verdict",
+  "criticalEntries": [
+    "catch-up \u00b7 Socket \u00b7 WARN \u00b7 CRITICAL",
+    "catch-up \u00b7 Snyk \u00b7 FAIL \u00b7 CRITICAL",
+    "end-session \u00b7 Snyk \u00b7 FAIL \u00b7 CRITICAL",
+    "git-janitor \u00b7 Snyk \u00b7 FAIL \u00b7 CRITICAL",
+    "lets-finish \u00b7 Socket \u00b7 WARN \u00b7 CRITICAL",
+    "session-eject \u00b7 Socket \u00b7 WARN \u00b7 CRITICAL",
+    "domain-modeling \u00b7 Snyk \u00b7 FAIL \u00b7 CRITICAL",
+    "improve-codebase-architecture \u00b7 Snyk \u00b7 FAIL \u00b7 CRITICAL",
+    "setup-matt-pocock-skills \u00b7 Snyk \u00b7 FAIL \u00b7 CRITICAL",
+    "chief-of-staff \u00b7 Snyk \u00b7 FAIL \u00b7 CRITICAL"
+  ],
+  "skillsExecuted": false
+}
