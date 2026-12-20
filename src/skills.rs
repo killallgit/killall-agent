@@ -625,6 +625,7 @@ mod tests {
             net::TcpListener,
             os::unix::fs::PermissionsExt,
             process::{Command, Stdio},
+            sync::mpsc::{self, TryRecvError},
             thread,
             time::{Duration, Instant},
         };
@@ -648,12 +649,14 @@ mod tests {
             let listener = TcpListener::bind("127.0.0.1:0").unwrap();
             let address = listener.local_addr().unwrap();
             listener.set_nonblocking(true).unwrap();
+            let (child_running, child_exited) = mpsc::channel::<()>();
             let server = thread::spawn(move || {
-                let deadline = Instant::now() + Duration::from_secs(3);
                 let mut requests = 0;
-                while Instant::now() < deadline {
+                while child_exited.try_recv() == Err(TryRecvError::Empty) {
                     match listener.accept() {
                         Ok((mut stream, _)) => {
+                            // macOS hands the listener's non-blocking mode to accepted sockets.
+                            stream.set_nonblocking(false).unwrap();
                             stream
                                 .set_read_timeout(Some(Duration::from_secs(1)))
                                 .unwrap();
@@ -712,6 +715,7 @@ mod tests {
                 child.kill().unwrap();
             }
             let output = child.wait_with_output().unwrap();
+            drop(child_running);
             assert!(server.join().unwrap() > 0, "No HTTP request for {variable}");
             assert!(!timed_out, "Clone hung with {variable}");
             assert!(
