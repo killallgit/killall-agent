@@ -655,6 +655,8 @@ mod tests {
                 while child_exited.try_recv() == Err(TryRecvError::Empty) {
                     match listener.accept() {
                         Ok((mut stream, _)) => {
+                            // macOS hands the listener's non-blocking mode to accepted sockets.
+                            stream.set_nonblocking(false).unwrap();
                             stream
                                 .set_read_timeout(Some(Duration::from_secs(1)))
                                 .unwrap();
