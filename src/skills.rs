@@ -8,6 +8,9 @@ use anyhow::{Context, Result, ensure};
 use serde::Deserialize;
 use tempfile::TempDir;
 
+/// Above any reasonable instruction file, and small enough not to flood the model's context.
+pub const MAX_FILE_BYTES: usize = 128 * 1024;
+
 #[derive(Debug)]
 pub struct Skill {
     pub name: String,
@@ -224,6 +227,11 @@ fn read_skill(path: &Path) -> Result<Skill> {
 
     let instructions = fs::read_to_string(path)
         .with_context(|| format!("Could not read skill {}", path.display()))?;
+    ensure!(
+        instructions.len() <= MAX_FILE_BYTES,
+        "Skill file is larger than {} KB",
+        MAX_FILE_BYTES / 1024
+    );
     let mut lines = instructions.lines();
     ensure!(
         lines.next() == Some("---"),
@@ -776,6 +784,18 @@ mod tests {
             skills.entries[0].directory,
             base.path().join("guide").canonicalize().unwrap()
         );
+    }
+
+    #[test]
+    fn rejects_a_skill_file_too_large_to_load_later() {
+        let base = tempfile::tempdir().unwrap();
+        let body = "x".repeat(MAX_FILE_BYTES);
+        fs::write(
+            base.path().join("SKILL.md"),
+            format!("---\nname: guide\ndescription: useful\n---\n{body}"),
+        )
+        .unwrap();
+        assert!(load(&["file://SKILL.md".into()], base.path()).is_err());
     }
 
     #[test]

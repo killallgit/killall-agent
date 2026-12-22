@@ -10,7 +10,7 @@ use serde_json::json;
 
 #[test]
 fn signals_end_a_run_through_its_normal_cleanup() {
-    for signal in ["INT", "TERM", "HUP"] {
+    for signal in ["INT", "TERM"] {
         let home = tempfile::tempdir().unwrap();
         fs::create_dir_all(home.path().join(".pi/agent")).unwrap();
         let definition = home.path().join("agent.yaml");
