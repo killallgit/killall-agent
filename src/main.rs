@@ -1,6 +1,6 @@
 mod cli;
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use clap::Parser;
 use killall_agent::{config, models, runtime};
 use rig_agent::AgentBuilder;
@@ -19,10 +19,11 @@ async fn main() -> Result<()> {
         .default_max_turns(10)
         .preamble(resources.instructions)
         .build();
-    let response = agent
-        .prompt(args.prompt)
-        .await
-        .context("Agent run failed")?;
+    // Returning on Ctrl-C, instead of being killed, deletes the fetched skill checkouts.
+    let response = tokio::select! {
+        response = agent.prompt(args.prompt) => response.context("Agent run failed")?,
+        _ = tokio::signal::ctrl_c() => bail!("Interrupted"),
+    };
 
     println!("{response}");
     Ok(())

@@ -17,6 +17,7 @@ pub struct Definition {
     pub tools: Vec<String>,
     #[serde(default)]
     pub skills: Vec<String>,
+    pub system_prompt: Option<String>,
     pub agentfile: Option<PathBuf>,
 }
 
@@ -46,7 +47,7 @@ mod tests {
 
     #[test]
     fn parses_the_example_without_resolving_resources() {
-        let definition = parse(include_str!("../sandbox/example-def.yaml")).unwrap();
+        let definition = parse(include_str!("../configs/example-def.yaml")).unwrap();
 
         assert_eq!(definition.name, "lenny");
         assert_eq!(definition.model.provider(), "openai");
@@ -78,7 +79,7 @@ mod tests {
 
     #[test]
     fn parses_the_default_definition() {
-        let definition = parse(include_str!("../sandbox/default.yaml")).unwrap();
+        let definition = parse(include_str!("../configs/basic-agent.yaml")).unwrap();
         assert_eq!(definition.model.provider(), "strata");
         assert_eq!(definition.model.id(), "qwen3.8-flash-next-q2_0");
     }
@@ -109,7 +110,7 @@ mod tests {
     fn resolves_agentfile_relative_to_the_definition() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("agent.yaml");
-        std::fs::write(&path, include_str!("../sandbox/example-def.yaml")).unwrap();
+        std::fs::write(&path, include_str!("../configs/example-def.yaml")).unwrap();
 
         let definition = load(&path).unwrap();
 

@@ -10,7 +10,7 @@ tasks:
     silent: true
   run:
     desc: Run the default agent
-    cmd: cargo run -- --agent sandbox/default.yaml {{.CLI_ARGS}}
+    cmd: cargo run -- --agent configs/basic-agent.yaml {{.CLI_ARGS}}
   pi:
     desc: Dumb pi agent
     cmd: ./scripts/pi.sh
