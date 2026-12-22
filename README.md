@@ -3,7 +3,8 @@
 A Rust CLI for running YAML-defined, read-only coding agents with Rig. Each run
 loads the configured tools and instructions, sends one prompt, and prints the
 answer. Tools may inspect the current directory and the agent's skills, but cannot write
-files or reach anything else.
+files or reach anything else. [How one run works](docs/system.html) shows the
+parts as a diagram.
 
 ## Run
 
