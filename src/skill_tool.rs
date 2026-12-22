@@ -8,6 +8,9 @@ use serde::Deserialize;
 
 use crate::skills::{Skill, Skills};
 
+/// Above any reasonable instruction file, and small enough not to flood the model's context.
+const MAX_BYTES: usize = 128 * 1024;
+
 /// Owns the skills so that fetched files last as long as the model can ask for them.
 pub struct SkillTool {
     pub skills: Skills,
@@ -76,7 +79,15 @@ impl Tool for SkillTool {
             Some(path) => root.place(&path)?,
             None => skill.directory.join("SKILL.md"),
         };
-        root.workspace.read_text(&file)
+        let text = root.workspace.read_text(&file)?;
+        if text.len() > MAX_BYTES {
+            return Err(ToolExecutionError::invalid_args(format!(
+                "This file is {} KB; the skill tool reads files up to {} KB",
+                text.len() / 1024,
+                MAX_BYTES / 1024
+            )));
+        }
+        Ok(text)
     }
 }
 
@@ -139,6 +150,17 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(output, paragraph);
+    }
+
+    #[tokio::test]
+    async fn refuses_files_too_large_for_the_conversation() {
+        let (base, tool) = guide();
+        let data = "x".repeat(MAX_BYTES + 1);
+        fs::write(base.path().join("guide/data.json"), data).unwrap();
+        let error = call(&tool, json!({"name": "guide", "path": "data.json"}))
+            .await
+            .unwrap_err();
+        assert_eq!(error.kind(), ToolErrorKind::InvalidArgs);
     }
 
     #[cfg(unix)]

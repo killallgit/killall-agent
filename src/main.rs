@@ -4,6 +4,7 @@ use anyhow::{Context, Result, bail};
 use clap::Parser;
 use killall_agent::{config, models, runtime};
 use rig_agent::AgentBuilder;
+use tokio::signal::unix::{SignalKind, signal};
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -19,12 +20,27 @@ async fn main() -> Result<()> {
         .default_max_turns(10)
         .preamble(resources.instructions)
         .build();
-    // Returning on Ctrl-C, instead of being killed, deletes the fetched skill checkouts.
     let response = tokio::select! {
         response = agent.prompt(args.prompt) => response.context("Agent run failed")?,
-        _ = tokio::signal::ctrl_c() => bail!("Interrupted"),
+        result = interruption() => {
+            result?;
+            bail!("Interrupted")
+        }
     };
 
     println!("{response}");
+    Ok(())
+}
+
+/// Returning on these signals, instead of being killed, deletes the fetched skill checkouts.
+async fn interruption() -> Result<()> {
+    let mut interrupt = signal(SignalKind::interrupt())?;
+    let mut terminate = signal(SignalKind::terminate())?;
+    let mut hangup = signal(SignalKind::hangup())?;
+    tokio::select! {
+        _ = interrupt.recv() => {}
+        _ = terminate.recv() => {}
+        _ = hangup.recv() => {}
+    }
     Ok(())
 }

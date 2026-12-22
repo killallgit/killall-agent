@@ -89,8 +89,8 @@ and `description` fields, followed by a nonempty Markdown body.
 
 Only configure sources you trust: their text is supplied as model instructions.
 Fetching does not run skill scripts, install packages, or initialize submodules.
-The `skill` tool reads only inside the directory of the skill it is given, and
-skills do not expand the workspace boundary of the other tools.
+The `skill` tool reads text files up to 128 KB, only inside the directory of the
+skill it is given, and skills do not expand the workspace boundary of the other tools.
 
 ## Checks
 
