@@ -41,7 +41,7 @@ git config user.name 'Hall monitor test'
 git config user.email 'hall-monitor@example.invalid'
 git config commit.gpgsign false
 mkdir -p src .beads/hooks .agents/skills/example
-for file in src/staged.rs src/unstaged.rs src/deleted.rs src/recreated.rs Cargo.lock package-lock.json .beads/issues.jsonl .beads/hooks/pre-commit .agents/skills/example/SKILL.md; do
+for file in src/staged.rs src/unstaged.rs src/deleted.rs src/recreated.rs Cargo.lock package-lock.json .beads/hooks/pre-commit .agents/skills/example/SKILL.md; do
   printf 'before\n' > "$file"
 done
 printf 'ignored.txt\n' > .gitignore
@@ -68,7 +68,7 @@ git rm -q src/recreated.rs
 printf 'recreated\n' > src/recreated.rs
 printf 'new\n' > 'src/new file.rs'
 printf 'new skill\n' > .agents/skills/example/reference.md
-for file in Cargo.lock package-lock.json .beads/issues.jsonl .beads/hooks/pre-commit .agents/skills/example/SKILL.md; do
+for file in Cargo.lock package-lock.json .beads/hooks/pre-commit .agents/skills/example/SKILL.md; do
   printf 'excluded\n' > "$file"
 done
 printf 'ignored\n' > ignored.txt
