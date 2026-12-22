@@ -1,9 +1,10 @@
 mod cli;
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use clap::Parser;
 use killall_agent::{config, models, runtime};
 use rig_agent::AgentBuilder;
+use tokio::signal::unix::{SignalKind, signal};
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -19,11 +20,25 @@ async fn main() -> Result<()> {
         .default_max_turns(10)
         .preamble(resources.instructions)
         .build();
-    let response = agent
-        .prompt(args.prompt)
-        .await
-        .context("Agent run failed")?;
+    let response = tokio::select! {
+        response = agent.prompt(args.prompt) => response.context("Agent run failed")?,
+        result = interruption() => {
+            result?;
+            bail!("Interrupted")
+        }
+    };
 
     println!("{response}");
+    Ok(())
+}
+
+/// Returning on these signals, instead of being killed, deletes the fetched skill checkouts.
+async fn interruption() -> Result<()> {
+    let mut interrupt = signal(SignalKind::interrupt())?;
+    let mut terminate = signal(SignalKind::terminate())?;
+    tokio::select! {
+        _ = interrupt.recv() => {}
+        _ = terminate.recv() => {}
+    }
     Ok(())
 }

@@ -87,8 +87,8 @@ mod tests {
     #[test]
     fn leaves_model_selection_to_the_definition_by_default() {
         let args =
-            Args::try_parse_from(["killall-agent", "--agent", "sandbox/default.yaml"]).unwrap();
-        assert_eq!(args.agent, PathBuf::from("sandbox/default.yaml"));
+            Args::try_parse_from(["killall-agent", "--agent", "configs/basic-agent.yaml"]).unwrap();
+        assert_eq!(args.agent, PathBuf::from("configs/basic-agent.yaml"));
         assert_eq!(args.prompt, "Say hello in one short sentence.");
         assert_eq!(args.model, None);
     }

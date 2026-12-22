@@ -4,7 +4,7 @@
 |---|---|---|---|---|
 | `openai-codex/gpt-6.2-sol` | Regular work; Pi default | Codex login in Pi | $2.00 / $10.00 | No |
 | `openai-codex/gpt-6.1-sol` | Comparison with 6.2 | Codex login in Pi | $2.00 / $10.00 | No |
-| `strata/qwen3.8-flash-next-q2_0` | `sandbox/default.yaml` default | `strata` provider | Not recorded | Yes |
+| `strata/qwen3.8-flash-next-q2_0` | `configs/basic-agent.yaml` default | `strata` provider | Not recorded | Yes |
 | `gpt-6.3-astra` | Candidate for hard problems | Not set up | $8.00 / $40.00 | Not set up |
 | `gpt-6.1-terra` | Candidate cheaper model | Not set up | $1.00 / $5.00 | Not set up |
 | `gpt-6-luna` | Candidate for smoke tests | Not set up | $0.10 / $0.50 | Not set up |

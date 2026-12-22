@@ -57,6 +57,8 @@ fn request_from_cli(overrides: &[&str]) -> Value {
                 Err(error) => panic!("Could not accept model request: {error}"),
             }
         };
+        // macOS hands the listener's non-blocking mode to accepted sockets.
+        socket.set_nonblocking(false).unwrap();
         socket
             .set_read_timeout(Some(Duration::from_secs(5)))
             .unwrap();
@@ -107,19 +109,28 @@ fn request_from_cli(overrides: &[&str]) -> Value {
     server.join().unwrap()
 }
 
+fn tool_names(request: &Value) -> Vec<&str> {
+    request["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|tool| tool["function"]["name"].as_str().unwrap())
+        .collect()
+}
+
 #[test]
 #[ignore = "fetches a public GitHub repository"]
 fn github_skill_instructions_reach_the_actual_model_request() {
     let request = request_from_cli(&[
         "--skills",
-        "github://killallgit/killall-skills/skills/parse-dont-validate",
+        "github://killallgit/killall-skills/skills/rust-app",
     ]);
 
     let instructions = request["messages"][0]["content"][0]["text"]
         .as_str()
         .unwrap();
-    assert!(instructions.contains("# Skill: parse-dont-validate"));
-    assert!(!instructions.contains("YAML skill instructions."));
+    assert!(instructions.contains("- rust-app: "));
+    assert!(!instructions.contains("yaml-skill"));
 }
 
 #[test]
@@ -131,9 +142,9 @@ fn yaml_resources_are_present_in_the_actual_model_request() {
         .unwrap();
     assert!(instructions.contains("yaml-agent"));
     assert!(instructions.contains("YAML instructions."));
-    assert!(instructions.contains("YAML skill instructions."));
-    assert_eq!(request["tools"].as_array().unwrap().len(), 1);
-    assert_eq!(request["tools"][0]["function"]["name"], "read");
+    assert!(instructions.contains("- yaml-skill: Test YAML loading"));
+    assert!(!instructions.contains("YAML skill instructions."));
+    assert_eq!(tool_names(&request), ["read", "skill"]);
 }
 
 #[test]
@@ -154,8 +165,18 @@ fn cli_resource_overrides_replace_yaml_resources_in_the_actual_model_request() {
         .unwrap();
     assert!(instructions.contains("cli-agent"));
     assert!(instructions.contains("CLI instructions."));
-    assert!(instructions.contains("CLI skill instructions."));
+    assert!(instructions.contains("- cli-skill: Test CLI loading"));
     assert!(!instructions.contains("YAML"));
-    assert_eq!(request["tools"].as_array().unwrap().len(), 1);
-    assert_eq!(request["tools"][0]["function"]["name"], "search");
+    assert_eq!(tool_names(&request), ["search", "skill"]);
+}
+
+#[test]
+fn an_agent_without_skills_is_offered_no_skill_tool() {
+    let request = request_from_cli(&["--skills"]);
+
+    let instructions = request["messages"][0]["content"][0]["text"]
+        .as_str()
+        .unwrap();
+    assert!(!instructions.contains("# Skills"));
+    assert_eq!(tool_names(&request), ["read"]);
 }

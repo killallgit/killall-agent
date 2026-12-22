@@ -70,8 +70,9 @@ load instructions, provider configuration, and local tools; submit one prompt (u
 turns); print the answer; exit. It is a **one-shot read-only tool process**, not a persistent server.
 Its `read`, `list`, and `search` workspace is the launch directory.
 
-GitHub skills are fetched inline: a temporary shallow clone of the public default branch supplies
-`SKILL.md` text to the prompt. No scripts execute, companion assets load, or software installs.
+GitHub skills are fetched inline as a temporary shallow clone of the public default branch. The prompt
+lists their names and descriptions, and the model reads their files with a `skill` tool. No scripts
+execute or software installs.
 Fetching needs Git/network access; ref selection and private-repository authentication are unsupported.
 Provider configuration comes from `~/.pi/agent/models.json`, including literal or command-resolved
 credentials. There is **no MCP client**; the local tool-server handle is not remote MCP support.

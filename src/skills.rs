@@ -6,14 +6,28 @@ use std::{
 
 use anyhow::{Context, Result, ensure};
 use serde::Deserialize;
+use tempfile::TempDir;
+
+/// Above any reasonable instruction file, and small enough not to flood the model's context.
+pub const MAX_FILE_BYTES: usize = 128 * 1024;
 
 #[derive(Debug)]
 pub struct Skill {
     pub name: String,
-    pub instructions: String,
+    /// On a single line.
+    pub description: String,
+    /// Where its `SKILL.md` and the files that refers to are.
+    pub directory: PathBuf,
 }
 
-pub fn load(sources: &[String], base: &Path) -> Result<Vec<Skill>> {
+#[derive(Debug, Default)]
+pub struct Skills {
+    pub entries: Vec<Skill>,
+    /// Dropping a checkout deletes the files of the skills fetched into it.
+    checkouts: Vec<TempDir>,
+}
+
+pub fn load(sources: &[String], base: &Path) -> Result<Skills> {
     load_with_fetch(sources, base, clone_repository)
 }
 
@@ -21,21 +35,22 @@ fn load_with_fetch(
     sources: &[String],
     base: &Path,
     mut fetch: impl FnMut(&str, &Path) -> Result<()>,
-) -> Result<Vec<Skill>> {
-    let mut skills = Vec::new();
+) -> Result<Skills> {
+    let mut skills = Skills::default();
     let mut names = HashSet::new();
     for source in sources {
-        let checkout;
         let path = if let Some(relative) = source.strip_prefix("file://") {
             ensure!(!relative.trim().is_empty(), "Empty file skill source");
             base.join(relative)
         } else if let Some(repository) = source.strip_prefix("github://") {
             let (url, subpath) = github_source(repository)?;
-            checkout = tempfile::tempdir().context("Could not create skill checkout directory")?;
+            let checkout =
+                tempfile::tempdir().context("Could not create skill checkout directory")?;
             let root = checkout.path().join("repository");
             fetch(&url, &root).with_context(|| format!("Could not fetch skill source {source}"))?;
             let root = root.canonicalize()?;
             check_fetched_links(&root, &root)?;
+            skills.checkouts.push(checkout);
             root.join(subpath)
         } else {
             anyhow::bail!("Unsupported skill source: {source}");
@@ -48,7 +63,7 @@ fn load_with_fetch(
                 "Duplicate skill name: {}",
                 skill.name
             );
-            skills.push(skill);
+            skills.entries.push(skill);
         }
     }
     Ok(skills)
@@ -103,6 +118,10 @@ fn clone_repository(url: &str, destination: &Path) -> Result<()> {
         .args([
             "-c",
             "core.hooksPath=/dev/null",
+            "-c",
+            "http.lowSpeedLimit=1",
+            "-c",
+            "http.lowSpeedTime=30",
             "clone",
             "--depth",
             "1",
@@ -208,6 +227,11 @@ fn read_skill(path: &Path) -> Result<Skill> {
 
     let instructions = fs::read_to_string(path)
         .with_context(|| format!("Could not read skill {}", path.display()))?;
+    ensure!(
+        instructions.len() <= MAX_FILE_BYTES,
+        "Skill file is larger than {} KB",
+        MAX_FILE_BYTES / 1024
+    );
     let mut lines = instructions.lines();
     ensure!(
         lines.next() == Some("---"),
@@ -236,7 +260,15 @@ fn read_skill(path: &Path) -> Result<Skill> {
     );
     Ok(Skill {
         name: metadata.name,
-        instructions,
+        description: metadata
+            .description
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" "),
+        directory: path
+            .parent()
+            .context("Skill file has no directory")?
+            .canonicalize()?,
     })
 }
 
@@ -266,6 +298,7 @@ mod tests {
         let skills = load(&["file://collection".into()], base.path()).unwrap();
         assert_eq!(
             skills
+                .entries
                 .iter()
                 .map(|skill| skill.name.as_str())
                 .collect::<Vec<_>>(),
@@ -282,7 +315,7 @@ mod tests {
             Path::new("unused"),
         )
         .unwrap();
-        assert_eq!(skills[0].name, "direct");
+        assert_eq!(skills.entries[0].name, "direct");
     }
 
     #[test]
@@ -290,13 +323,13 @@ mod tests {
         let base = tempfile::tempdir().unwrap();
         write_skill(base.path(), "repo/skills/guide/SKILL.md", "guide");
         let skills = load(&["file://repo".into()], base.path()).unwrap();
-        assert_eq!(skills[0].name, "guide");
+        assert_eq!(skills.entries[0].name, "guide");
     }
 
     #[test]
     fn rejects_empty_unsupported_and_missing_sources() {
         let base = tempfile::tempdir().unwrap();
-        assert!(load(&[], base.path()).unwrap().is_empty());
+        assert!(load(&[], base.path()).unwrap().entries.is_empty());
         for source in [
             "",
             "file://",
@@ -368,15 +401,12 @@ mod tests {
                     Ok(())
                 })
                 .unwrap();
-            assert_eq!(skills[0].name, "guide");
-            assert!(
-                skills[0]
-                    .instructions
-                    .contains("Follow these instructions.")
-            );
+            assert_eq!(skills.entries[0].name, "guide");
+            assert!(skills.entries[0].directory.join("SKILL.md").is_file());
+            drop(skills);
             assert!(
                 !fetched.unwrap().exists(),
-                "Temporary checkout must be discarded"
+                "Temporary checkout must be discarded with its skills"
             );
         }
     }
@@ -515,7 +545,7 @@ mod tests {
             },
         )
         .unwrap();
-        assert_eq!(skills[0].name, "inside");
+        assert_eq!(skills.entries[0].name, "inside");
     }
 
     #[test]
@@ -614,7 +644,7 @@ mod tests {
         assert!(checkout.join(".git/shallow").is_file());
         assert!(!checkout.join("unavailable/.git").exists());
         let skills = load(&[format!("file://{}", checkout.display())], source.path()).unwrap();
-        assert_eq!(skills[0].name, "guide");
+        assert_eq!(skills.entries[0].name, "guide");
     }
 
     #[cfg(unix)]
@@ -749,10 +779,39 @@ mod tests {
 
         let skills = load(&["file://guide/SKILL.md".into()], base.path()).unwrap();
 
-        assert_eq!(skills[0].name, "guide");
+        assert_eq!(skills.entries[0].name, "guide");
         assert_eq!(
-            skills[0].instructions,
-            "---\nname: guide\ndescription: A useful skill\n---\nFollow these instructions.\n"
+            skills.entries[0].directory,
+            base.path().join("guide").canonicalize().unwrap()
+        );
+    }
+
+    #[test]
+    fn rejects_a_skill_file_too_large_to_load_later() {
+        let base = tempfile::tempdir().unwrap();
+        let body = "x".repeat(MAX_FILE_BYTES);
+        fs::write(
+            base.path().join("SKILL.md"),
+            format!("---\nname: guide\ndescription: useful\n---\n{body}"),
+        )
+        .unwrap();
+        assert!(load(&["file://SKILL.md".into()], base.path()).is_err());
+    }
+
+    #[test]
+    fn puts_a_multiline_description_on_one_line() {
+        let base = tempfile::tempdir().unwrap();
+        fs::write(
+            base.path().join("SKILL.md"),
+            "---\nname: guide\ndescription: |\n  Explains code.\n  Use for reviews.\n---\nBody\n",
+        )
+        .unwrap();
+
+        let skills = load(&["file://SKILL.md".into()], base.path()).unwrap();
+
+        assert_eq!(
+            skills.entries[0].description,
+            "Explains code. Use for reviews."
         );
     }
 }
