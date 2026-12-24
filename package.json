@@ -10,7 +10,7 @@
   },
   "devDependencies": {
     "@release-it/bumper": "8.0.1",
-    "release-it": "21.2.0"
+    "release-it": "21.3.0"
   },
   "overrides": {
     "@release-it/bumper@8.0.1": {
